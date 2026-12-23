@@ -88,7 +88,9 @@ nav a[aria-current=page]{color:var(--rose)}
 .tword{font:400 clamp(48px,10vw,112px)/1.08 var(--hand);white-space:normal;margin:0 0 30px 4%;color:var(--ink)}
 .tword em{font-style:normal;font-size:.4em;vertical-align:top;color:var(--rose);margin:0 .15em}
 .shots{display:flex;flex-wrap:wrap;gap:28px 22px;padding:6px}
-.shot{margin:0;width:calc(33.333% - 15px);min-width:150px;background:#fff;padding:9px 9px 34px;box-shadow:0 2px 8px rgba(0,0,0,.14);transform:rotate(var(--r,0deg))}
+.shot{margin:0;width:calc(33.333% - 15px);min-width:150px;background:#fff;padding:9px 9px 34px;box-shadow:0 2px 8px rgba(0,0,0,.14);transform:translateX(calc(var(--sx,0) * var(--d,1) * 1px)) rotate(calc(var(--r,0deg) + var(--sr,0) * var(--d,1) * 1deg))}
+.shot:nth-child(even){--d:-1}
+#travel .tword{width:fit-content;transform:translateX(calc(var(--sx,0) * 1px)) rotate(calc(var(--sr,0) * .6deg))}
 .shot:nth-child(odd){--r:-2.5deg}.shot:nth-child(even){--r:2deg}.shot:nth-child(3n){--r:-1deg}
 .shot img{display:block;width:100%;aspect-ratio:1/1.1;object-fit:cover}
 .about p.bio{margin:0 0 1.4em;white-space:pre-wrap}
@@ -118,7 +120,6 @@ nav a[aria-current=page]{color:var(--rose)}
   .hero-img{object-position:62% 50%}
   .wash{left:0}
   .about p{font-size:17px}
-  .ins{font-size:17px}
   .signoff{padding:121px 16px 16px 16px}
     body{padding-left:0}
   nav{left:0;right:0;top:0;border-radius:0 0 18px 18px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 10px;font-size:15px}
@@ -131,7 +132,7 @@ nav a[aria-current=page]{color:var(--rose)}
 }
 @media (min-width:600px) and (max-width:900px){.shot{width:calc(33.333% - 15px)}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-.ins{margin:0;font-size:20px;line-height:1.7;font-weight:300;color:var(--ink);text-align:right}
+.ins{margin:0;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.9;font-weight:200;letter-spacing:.05em;color:var(--mute);text-align:right}
 </style>
 </head>
 <body>
@@ -205,7 +206,7 @@ nav a[aria-current=page]{color:var(--rose)}
     
   </div>
 </section>
-<div class="signoff"><div class="namecard"><div class="nm">桃子。</div><p class="ins">INS： calaisapeach</p></div></div>
+<div class="signoff"><div class="namecard"><div class="nm">桃子。</div><p class="ins">✨Instagram： calaisa1113<br>Email📮 taoziwawa@outlook.com</p></div></div>
 </div>
 
 
@@ -269,6 +270,7 @@ nav a[aria-current=page]{color:var(--rose)}
   var melB=[[78,74],[76,73],[74,71],[73,69],[71,67],[69,66],[71,67],[73,69]];
   var melC=[[74,78,81,78],[73,76,81,76],[74,78,83,78],[73,78,81,78],[74,79,83,79],[74,78,81,78],[74,79,83,79],[73,76,81,76]];
   var order=['C','B','D','A'];
+  var beatT0=0,amp=0,swaying=false,shotsEl=document.querySelector('#travel .trip'),calm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
   function fq(n){return 440*Math.pow(2,(n-69)/12)}
   function initAudio(){
     ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -312,7 +314,7 @@ nav a[aria-current=page]{color:var(--rose)}
     o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+.5);
   }
   function playSection(){
-    var kind=order[si%order.length],t0=ctx.currentTime+.08,bt=CH/4;
+    var kind=order[si%order.length],t0=ctx.currentTime+.08,bt=CH/4;beatT0=t0;
     for(var i=0;i<8;i++){
       var t=t0+i*CH;
       [[0,0,1],[1,12,.55],[2,0,.9],[3,12,.55]].forEach(function(p){pluck(t+p[0]*bt,bass[i]+p[1],p[2]);});
@@ -335,13 +337,24 @@ nav a[aria-current=page]{color:var(--rose)}
     si++;
   }
   function nextSection(){if(!playing)return;playSection();tSec=setTimeout(nextSection,CH*8*1000);}
+  /* travel photos sway left-right on the beat, read from the audio clock */
+  function swayLoop(){
+    var tt=ctx?ctx.currentTime-(ctx.outputLatency||ctx.baseLatency||0)-beatT0:0;
+    amp+=((playing?1:0)-amp)*.08;
+    var ph=Math.cos(Math.PI*tt/(CH/4));
+    shotsEl.style.setProperty('--sx',(ph*7*amp).toFixed(2));
+    shotsEl.style.setProperty('--sr',(ph*2.2*amp).toFixed(3));
+    if(!playing&&amp<.003){shotsEl.style.setProperty('--sx',0);shotsEl.style.setProperty('--sr',0);swaying=false;return;}
+    requestAnimationFrame(swayLoop);
+  }
+  function startSway(){if(calm||!shotsEl||swaying)return;swaying=true;requestAnimationFrame(swayLoop);}
   function setMusic(on){
     try{
       if(on){
         if(!ctx)initAudio();
         playing=true;ctx.resume();
         master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(.9,ctx.currentTime,1.0);
-        si=0;nextSection();
+        si=0;nextSection();startSway();
       }else if(ctx){
         playing=false;clearTimeout(tSec);
         master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(0,ctx.currentTime,.5);
